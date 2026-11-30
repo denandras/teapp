@@ -35,6 +35,12 @@ import psycopg2.extras
 REPO = Path(__file__).resolve().parent.parent
 SECRETS = Path.home() / ".hermes" / "secrets" / "supabase-tokens.env"
 
+# Delisted products we keep as shop teas because a user owns them.
+# Add to this set, with a one-line reason, rather than re-adding a deleted row by hand.
+KEEP_WHEN_DELISTED = {
+    "white2tea-2024-black-cat",  # Shulloween 2025 set, retired from the shop; owner has it
+}
+
 SHOP = {
     "name": "White2Tea",
     "slug": "white2tea",
@@ -242,6 +248,25 @@ def main():
     db_shop_slugs = {r[0] for r in cur.fetchall()}
     wanted = {r["slug"] for r in rows}
     stale = db_shop_slugs - wanted  # shop teas no longer in the catalog (e.g. after --refresh)
+    # A delisted tea is not a cancelled tea. If anyone still owns it or has brewed it, the
+    # row must survive the refresh: a seasonal set tea does not stop existing when its shop
+    # page 404s, and tea_logs.tea_id has no FK, so the DELETE would orphan that history
+    # silently. Only teas nobody has touched are actually removed.
+    if stale:
+        cur.execute(
+            """
+            SELECT t.slug, (EXISTS (SELECT 1 FROM user_teas u WHERE u.tea_id = t.id)
+                         OR EXISTS (SELECT 1 FROM tea_logs l WHERE l.tea_id = t.id)) AS in_use
+              FROM teas t
+             WHERE t.shop_id = %s AND t.slug = ANY(%s)
+            """,
+            (shop_id, sorted(stale)),
+        )
+        in_use = {slug for slug, used in cur.fetchall() if used}
+        kept = sorted((in_use | KEEP_WHEN_DELISTED) & stale)
+        stale -= in_use | KEEP_WHEN_DELISTED
+        for s in kept:
+            print(f"  kept {s}: delisted from the shop but owned or brewed")
     for s in stale:
         cur.execute("DELETE FROM teas WHERE shop_id = %s AND slug = %s", (shop_id, s))
 
