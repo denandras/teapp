@@ -38,7 +38,9 @@ SECRETS = Path.home() / ".hermes" / "secrets" / "supabase-tokens.env"
 # Delisted products we keep as shop teas because a user owns them.
 # Add to this set, with a one-line reason, rather than re-adding a deleted row by hand.
 KEEP_WHEN_DELISTED = {
-    "white2tea-2024-black-cat",  # Shulloween 2025 set, retired from the shop; owner has it
+    "white2tea-2024-black-cat",   # Shulloween 2025 set, retired from the shop; owner has it
+    "white2tea-2022-big-jacko",   # Shulloween 2022, retired; owner has the cake
+    "white2tea-2023-shubar",      # Shulloween bar, retired; owner has it
 }
 
 SHOP = {
