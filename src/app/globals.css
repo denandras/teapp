@@ -280,6 +280,11 @@ input, select, textarea {
   outline-offset: 2px;
 }
 
+.shop-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* The primary action of the page, so it earns the accent fill. A --bg disc on a
    --card footer measured ~6% contrast and read as decoration — nobody found it. */
 .brew-lip-disc {

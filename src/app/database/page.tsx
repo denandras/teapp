@@ -6,7 +6,6 @@ import { Tea, TEA_TYPE_COLORS, TEA_TYPE_LABELS, ALL_TEA_TYPES, TeaStatus, TeaSou
 import { useTeaStore, getCurrentUserId } from "@/lib/store";
 import { Search, X, ChevronDown, ChevronUp, Star, Thermometer, Clock, Repeat } from "lucide-react";
 import TeaDetailModal from "@/components/TeaDetailModal";
-import SourceDropdown from "@/components/SourceDropdown";
 
 // Small pill badge showing where a tea came from (default / user / shop).
 function SourceBadge({ tea }: { tea: Tea }) {
@@ -51,7 +50,7 @@ export default function DatabasePage() {
   const [search, setSearch] = useState("");
   const [activeTypes, setActiveTypes] = useState<string[]>([]);
   const [activeStatuses, setActiveStatuses] = useState<TeaStatus[]>([]);
-  const [activeShops, setActiveShops] = useState<string[]>([]);
+  const [showShops, setShowShops] = useState(false);
   const [sourceFilter, setSourceFilter] = useState<TeaSourceType | "all">("all");
   const [sortBy, setSortBy] = useState<"name" | "type" | "rating">("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -59,7 +58,7 @@ export default function DatabasePage() {
   const [selectedTea, setSelectedTea] = useState<Tea | null>(null);
 
   // Reset expanded state when search or filters change to avoid stale state
-  const searchKey = search + activeTypes.join(",") + activeShops.join(",") + activeStatuses.join(",") + sourceFilter;
+  const searchKey = search + activeTypes.join(",") + (showShops ? "shops" : "") + activeStatuses.join(",") + sourceFilter;
   const [lastSearchKey, setLastSearchKey] = useState(searchKey);
   if (searchKey !== lastSearchKey) {
     setLastSearchKey(searchKey);
@@ -91,10 +90,9 @@ export default function DatabasePage() {
     if (activeTypes.length > 0) {
       teas = teas.filter(t => activeTypes.includes(t.tea_type));
     }
-    if (activeShops.length > 0) {
-      teas = teas.filter(t => t.source_type === "shop" && activeShops.includes(t.source || ""));
-    } else {
-      // Shop teas hidden by default — opt in via the Shop dropdown
+    if (!showShops) {
+      // Shop teas hidden by default — the "Show shop teas" switch ADDS them
+      // alongside the non-shop teas; it never filters the rest out.
       teas = teas.filter(t => t.source_type !== "shop");
     }
     if (activeStatuses.length > 0) {
@@ -119,28 +117,18 @@ export default function DatabasePage() {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return teas;
-  }, [visibleTeas, search, activeTypes, activeShops, activeStatuses, sourceFilter, sortBy, sortDir, teaStates, teaLogs, currentUserId]);
+  }, [visibleTeas, search, activeTypes, showShops, activeStatuses, sourceFilter, sortBy, sortDir, teaStates, teaLogs, currentUserId]);
 
   const toggleType = (type: string) => {
     setActiveTypes(prev => prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]);
-  };
-
-  const toggleShop = (name: string) => {
-    setActiveShops(prev => prev.includes(name) ? prev.filter(s => s !== name) : [...prev, name]);
   };
 
   const toggleStatus = (status: TeaStatus) => {
     setActiveStatuses(prev => prev.includes(status) ? prev.filter(s => s !== status) : [...prev, status]);
   };
 
-  // Unique shop names (real vendors, e.g. White2Tea) — from teas whose data came from a shop
-  const shops = useMemo(() => {
-    const names = new Set<string>();
-    visibleTeas.forEach(t => {
-      if (t.source_type === "shop" && t.source) names.add(t.source);
-    });
-    return Array.from(names).sort();
-  }, [visibleTeas]);
+  // The switch only makes sense when the collection actually has shop teas
+  const hasShopTeas = useMemo(() => visibleTeas.some(t => t.source_type === "shop"), [visibleTeas]);
 
   const toggleSort = () => setSortDir(prev => prev === "asc" ? "desc" : "asc");
 
@@ -237,17 +225,46 @@ export default function DatabasePage() {
           ))}
         </div>
 
-        {/* Row 4: Shop filter — dropdown of real shop names; nothing selected = shop teas hidden */}
-        {shops.length > 0 && (
+        {/* Row 4: Shop switch — off hides shop teas; on ADDS them alongside everything else */}
+        {hasShopTeas && (
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[10px] uppercase tracking-wide font-semibold text-muted flex-shrink-0 mr-1 w-12">Shop</span>
-            <SourceDropdown
-              label="Show shop teas"
-              options={shops}
-              selected={activeShops}
-              onToggle={toggleShop}
-              color={SOURCE_COLORS.shop}
-            />
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showShops}
+              onClick={() => setShowShops(v => !v)}
+              className="shop-switch inline-flex items-center gap-2 pl-2.5 pr-2 py-1 rounded-full text-[13px] font-medium transition-colors border flex-shrink-0"
+              style={{
+                backgroundColor: showShops ? "var(--accent)" : "transparent",
+                color: showShops ? "#fff" : "var(--muted)",
+                borderColor: showShops ? "var(--accent)" : "var(--border)",
+                touchAction: "manipulation",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                className="w-2 h-2 rounded-full flex-shrink-0"
+                style={{ backgroundColor: SOURCE_COLORS.shop, boxShadow: showShops ? "0 0 0 1px rgba(255,255,255,0.75)" : "none" }}
+              />
+              <span>Show shop teas</span>
+              <span
+                aria-hidden="true"
+                className="relative inline-flex items-center w-7 h-4 rounded-full flex-shrink-0 transition-colors"
+                style={{
+                  backgroundColor: showShops ? "rgba(255,255,255,0.28)" : "transparent",
+                  border: showShops ? "1px solid rgba(255,255,255,0.55)" : "1px solid var(--border)",
+                }}
+              >
+                <span
+                  className="absolute w-2.5 h-2.5 rounded-full transition-all"
+                  style={{
+                    left: showShops ? "calc(100% - 12px)" : "2px",
+                    backgroundColor: showShops ? "#fff" : "var(--muted)",
+                  }}
+                />
+              </span>
+            </button>
           </div>
         )}
 
